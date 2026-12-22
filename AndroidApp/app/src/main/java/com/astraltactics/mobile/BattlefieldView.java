@@ -16,10 +16,21 @@ public final class BattlefieldView extends View {
     private static final int HERO_GLOW = 0x6658a6ff;
     private static final int ENEMY_GLOW = 0x66ff6a62;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final boolean[] enemiesAlive = {true, true, true};
 
     public BattlefieldView(Context context) {
         super(context);
         setContentDescription("Illustrated battlefield with three heroes facing three shadow creatures.");
+    }
+
+    public void setEnemyAlive(int index, boolean alive) {
+        if (index < 0 || index >= enemiesAlive.length)
+            throw new IndexOutOfBoundsException("Unknown battlefield enemy: " + index);
+        if (enemiesAlive[index] == alive)
+            return;
+
+        enemiesAlive[index] = alive;
+        invalidate();
     }
 
     @Override
@@ -38,9 +49,12 @@ public final class BattlefieldView extends View {
         drawMage(canvas, 48, 166, 0.67f, 0xff3769ac, 0xff8ed7ff, HERO_GLOW);
         drawMage(canvas, 96, 166, 0.82f, 0xff34528e, 0xffffd477, HERO_GLOW);
         drawMage(canvas, 145, 166, 0.70f, 0xffa64c38, 0xffffac58, HERO_GLOW);
-        drawWolf(canvas, 218, 166, 0.78f);
-        drawSentry(canvas, 269, 166, 0.77f);
-        drawWisp(canvas, 319, 166, 0.76f);
+        if (enemiesAlive[0])
+            drawWolf(canvas, 218, 166, 0.78f);
+        if (enemiesAlive[1])
+            drawSentry(canvas, 269, 166, 0.77f);
+        if (enemiesAlive[2])
+            drawWisp(canvas, 319, 166, 0.76f);
 
         canvas.restore();
     }

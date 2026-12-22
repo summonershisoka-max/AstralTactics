@@ -1,6 +1,7 @@
 package com.astraltactics.mobile;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -69,11 +70,12 @@ public final class MainActivity extends Activity {
     private Move selectedMove;
     private TextView headline;
     private TextView roster;
-    private TextView battleLog;
     private LinearLayout actionArea;
     private LinearLayout targetArea;
     private Button strikeButton;
     private Button arcaneButton;
+    private Button reportButton;
+    private BattlefieldView battlefield;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -125,12 +127,20 @@ public final class MainActivity extends Activity {
         headline.setGravity(Gravity.CENTER);
         root.addView(headline, new LinearLayout.LayoutParams(-1, dp(38)));
 
-        BattlefieldView battlefield = new BattlefieldView(this);
+        battlefield = new BattlefieldView(this);
         battlefield.setBackground(makeSurface(0xff14233d, dp(18)));
         battlefield.setClipToOutline(true);
         LinearLayout.LayoutParams battlefieldParams = new LinearLayout.LayoutParams(-1, dp(176));
         battlefieldParams.bottomMargin = dp(10);
         root.addView(battlefield, battlefieldParams);
+
+        reportButton = makeButton("Rapport de combat");
+        reportButton.setTextColor(ACCENT);
+        reportButton.setBackground(makeSurface(0xff22324d, dp(13)));
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(-1, dp(42));
+        reportParams.bottomMargin = dp(8);
+        root.addView(reportButton, reportParams);
+        reportButton.setOnClickListener(view -> showCombatReport());
 
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
@@ -143,15 +153,6 @@ public final class MainActivity extends Activity {
         roster = makeText("", 13, TEXT, false);
         content.addView(roster, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView logTitle = makeText("JOURNAL DU COMBAT", 12, ACCENT, true);
-        LinearLayout.LayoutParams logTitleParams = new LinearLayout.LayoutParams(-1, -2);
-        logTitleParams.topMargin = dp(18);
-        content.addView(logTitle, logTitleParams);
-
-        battleLog = makeText("", 12, MUTED, false);
-        LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(-1, -2);
-        logParams.topMargin = dp(8);
-        content.addView(battleLog, logParams);
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -353,9 +354,15 @@ public final class MainActivity extends Activity {
             refreshTargets(playerTurn && selectedMove != null);
         }
 
+        String enemyRoster = formatSide(Side.ENEMIES);
         roster.setText("ÉQUIPE\n" + formatSide(Side.HEROES) +
-                "\n\nADVERSAIRES\n" + formatSide(Side.ENEMIES));
-        battleLog.setText(TextUtils.join("\n", messages));
+                "\n\nADVERSAIRES\n" + (enemyRoster.isEmpty() ? "Tous vaincus." : enemyRoster));
+
+        int enemyIndex = 0;
+        for (Fighter fighter : fighters) {
+            if (fighter.side == Side.ENEMIES)
+                battlefield.setEnemyAlive(enemyIndex++, fighter.alive());
+        }
     }
 
     private void refreshTargets(boolean visible) {
@@ -381,6 +388,8 @@ public final class MainActivity extends Activity {
         for (Fighter fighter : fighters) {
             if (fighter.side != side)
                 continue;
+            if (side == Side.ENEMIES && !fighter.alive())
+                continue;
             if (text.length() > 0)
                 text.append('\n');
             text.append(fighter.alive() ? "● " : "× ")
@@ -391,10 +400,20 @@ public final class MainActivity extends Activity {
         return text.toString();
     }
 
+    private void showCombatReport() {
+        String outcome = isFinished()
+                ? (hasLivingHeroes() ? "Victoire" : "Défaite")
+                : "Combat en cours";
+        String report = outcome + " · manche " + round + "\n\n" + TextUtils.join("\n\n", messages);
+        new AlertDialog.Builder(this)
+                .setTitle("Rapport de combat")
+                .setMessage(report)
+                .setPositiveButton("Fermer", null)
+                .show();
+    }
+
     private void addMessage(String message) {
         messages.add(message);
-        while (messages.size() > 5)
-            messages.remove(0);
     }
 
     private static String moveName(Move move) {
