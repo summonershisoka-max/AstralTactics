@@ -3,12 +3,15 @@ package com.astraltactics.mobile;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -107,28 +110,37 @@ public final class MainActivity extends Activity {
     private void buildInterface() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(18), dp(20), dp(16));
+        root.setPadding(dp(16), dp(10), dp(16), dp(12));
         root.setBackgroundColor(BACKGROUND);
 
-        TextView title = makeText("ASTRAL TACTICS", 27, TEXT, true);
+        TextView title = makeText("ASTRAL TACTICS", 22, TEXT, true);
         title.setGravity(Gravity.CENTER);
-        root.addView(title, new LinearLayout.LayoutParams(-1, dp(44)));
+        root.addView(title, new LinearLayout.LayoutParams(-1, dp(38)));
 
-        TextView subtitle = makeText("Prototype · combat tactique en équipe", 14, MUTED, false);
+        TextView subtitle = makeText("RUINES D’ORION  ·  ESCARMOUCHE", 11, MUTED, true);
         subtitle.setGravity(Gravity.CENTER);
-        root.addView(subtitle, new LinearLayout.LayoutParams(-1, dp(28)));
+        root.addView(subtitle, new LinearLayout.LayoutParams(-1, dp(22)));
 
-        headline = makeText("", 17, ACCENT, true);
+        headline = makeText("", 14, ACCENT, true);
         headline.setGravity(Gravity.CENTER);
-        root.addView(headline, new LinearLayout.LayoutParams(-1, dp(50)));
+        root.addView(headline, new LinearLayout.LayoutParams(-1, dp(38)));
+
+        BattlefieldView battlefield = new BattlefieldView(this);
+        battlefield.setBackground(makeSurface(0xff14233d, dp(18)));
+        battlefield.setClipToOutline(true);
+        LinearLayout.LayoutParams battlefieldParams = new LinearLayout.LayoutParams(-1, dp(176));
+        battlefieldParams.bottomMargin = dp(10);
+        root.addView(battlefield, battlefieldParams);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(14), dp(12), dp(14), dp(12));
-        content.setBackgroundColor(SURFACE);
+        content.setBackground(makeSurface(SURFACE, dp(16)));
+        content.setClipToOutline(true);
 
-        roster = makeText("", 15, TEXT, false);
+        roster = makeText("", 13, TEXT, false);
         content.addView(roster, new LinearLayout.LayoutParams(-1, -2));
 
         TextView logTitle = makeText("JOURNAL DU COMBAT", 12, ACCENT, true);
@@ -136,7 +148,7 @@ public final class MainActivity extends Activity {
         logTitleParams.topMargin = dp(18);
         content.addView(logTitle, logTitleParams);
 
-        battleLog = makeText("", 14, MUTED, false);
+        battleLog = makeText("", 12, MUTED, false);
         LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(-1, -2);
         logParams.topMargin = dp(8);
         content.addView(battleLog, logParams);
@@ -160,7 +172,29 @@ public final class MainActivity extends Activity {
 
         strikeButton.setOnClickListener(view -> selectMove(Move.STRIKE));
         arcaneButton.setOnClickListener(view -> selectMove(Move.ARCANE_BURST));
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+            final int baseLeft = dp(16);
+            final int baseTop = dp(10);
+            final int baseRight = dp(16);
+            final int baseBottom = dp(12);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                view.setPadding(baseLeft + bars.left, baseTop + bars.top,
+                        baseRight + bars.right, baseBottom + bars.bottom);
+                return insets;
+            });
+        }
         setContentView(root);
+    }
+
+    private GradientDrawable makeSurface(int color, int radius) {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(color);
+        background.setCornerRadius(radius);
+        background.setStroke(dp(1), 0x334a6b99);
+        return background;
     }
 
     private TextView makeText(String value, int size, int color, boolean bold) {
@@ -178,10 +212,12 @@ public final class MainActivity extends Activity {
     private Button makeButton(String label) {
         Button button = new Button(this);
         button.setText(label);
-        button.setTextSize(13);
+        button.setTextSize(12);
         button.setAllCaps(false);
         button.setTextColor(TEXT);
-        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        button.setMaxLines(2);
+        button.setPadding(dp(6), 0, dp(6), 0);
+        button.setBackground(makeSurface(ACCENT, dp(14)));
         return button;
     }
 
