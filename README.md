@@ -16,4 +16,6 @@ The combat rules are independent of Unity and have a small .NET check project in
 
 `AndroidApp` contains a small native Android edition of the same original combat prototype. GitHub Actions builds a debug APK on pushes to `main` or `feat/unity-android-prototype`.
 
+The Android battle formation has three active heroes, one reserve support who automatically replaces the first hero knocked out, and a four-enemy line-up.
+
 To download it, open the repository's **Actions** tab, choose **Build Android APK**, open the latest successful run, and download the `astral-tactics-debug-apk` artifact. Extract the ZIP on your phone and install the APK. Android may ask you to allow installs from your browser or file manager.

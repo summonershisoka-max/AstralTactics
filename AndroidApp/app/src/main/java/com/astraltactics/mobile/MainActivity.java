@@ -41,10 +41,17 @@ public final class MainActivity extends Activity {
         final int maxMana;
         final int attack;
         final int speed;
+        final boolean reserveUnit;
         int health;
         int mana;
+        int formationSlot = -1;
+        boolean active;
 
         Fighter(String name, Side side, int health, int mana, int attack, int speed) {
+            this(name, side, health, mana, attack, speed, false);
+        }
+
+        Fighter(String name, Side side, int health, int mana, int attack, int speed, boolean reserveUnit) {
             this.name = name;
             this.side = side;
             this.maxHealth = health;
@@ -53,6 +60,8 @@ public final class MainActivity extends Activity {
             this.mana = mana;
             this.attack = attack;
             this.speed = speed;
+            this.reserveUnit = reserveUnit;
+            this.active = !reserveUnit;
         }
 
         boolean alive() {
@@ -64,6 +73,9 @@ public final class MainActivity extends Activity {
     private final List<Fighter> fighters = new ArrayList<>();
     private final List<Fighter> turnOrder = new ArrayList<>();
     private final List<String> messages = new ArrayList<>();
+    private Fighter[] heroes;
+    private Fighter[] enemies;
+    private Fighter support;
     private int turnCursor;
     private int round = 1;
     private boolean enemyTurnScheduled;
@@ -90,15 +102,31 @@ public final class MainActivity extends Activity {
     }
 
     private void createBattle() {
-        fighters.addAll(Arrays.asList(
+        heroes = new Fighter[]{
                 new Fighter("Lyra · gardienne des astres", Side.HEROES, 110, 9, 21, 12),
                 new Fighter("Doran · forgeur de braises", Side.HEROES, 145, 6, 25, 8),
-                new Fighter("Mira · veilleuse des vents", Side.HEROES, 95, 12, 18, 15),
+                new Fighter("Mira · veilleuse des vents", Side.HEROES, 95, 12, 18, 15)
+        };
+        for (int i = 0; i < heroes.length; i++) {
+            heroes[i].formationSlot = i;
+            fighters.add(heroes[i]);
+        }
+
+        support = new Fighter("Neris · soutien astral", Side.HEROES, 100, 12, 19, 10, true);
+        fighters.add(support);
+
+        enemies = new Fighter[]{
                 new Fighter("Loup de cendre", Side.ENEMIES, 100, 6, 17, 11),
                 new Fighter("Sentinelle fêlée", Side.ENEMIES, 135, 3, 21, 7),
-                new Fighter("Éclat errant", Side.ENEMIES, 85, 9, 16, 13)
-        ));
-        turnOrder.addAll(fighters);
+                new Fighter("Éclat errant", Side.ENEMIES, 85, 9, 16, 13),
+                new Fighter("Archer des brumes", Side.ENEMIES, 95, 6, 18, 10)
+        };
+        fighters.addAll(Arrays.asList(enemies));
+
+        for (Fighter fighter : fighters) {
+            if (fighter.active)
+                turnOrder.add(fighter);
+        }
         Collections.sort(turnOrder, (first, second) -> {
             int speedOrder = Integer.compare(second.speed, first.speed);
             if (speedOrder != 0)
@@ -260,7 +288,7 @@ public final class MainActivity extends Activity {
 
             Fighter target = null;
             for (Fighter fighter : fighters) {
-                if (fighter.side != Side.HEROES || !fighter.alive())
+                if (fighter.side != Side.HEROES || !fighter.active || !fighter.alive())
                     continue;
                 if (target == null || (double) fighter.health / fighter.maxHealth <
                         (double) target.health / target.maxHealth)
@@ -286,6 +314,22 @@ public final class MainActivity extends Activity {
         if (!target.alive())
             message += " " + target.name + " est vaincu.";
         addMessage(message);
+        if (!target.alive() && target.side == Side.HEROES && !target.reserveUnit)
+            activateSupport(target);
+    }
+
+    private void activateSupport(Fighter fallenHero) {
+        if (support.active || !support.alive())
+            return;
+
+        int turnPosition = turnOrder.indexOf(fallenHero);
+        if (turnPosition < 0)
+            throw new IllegalStateException("The defeated hero is missing from the turn order.");
+
+        support.active = true;
+        support.formationSlot = fallenHero.formationSlot;
+        turnOrder.set(turnPosition, support);
+        addMessage(support.name + " entre au combat et remplace " + fallenHero.name + ".");
     }
 
     private void advanceTurn() {
@@ -319,7 +363,7 @@ public final class MainActivity extends Activity {
         boolean heroesAlive = false;
         boolean enemiesAlive = false;
         for (Fighter fighter : fighters) {
-            if (!fighter.alive())
+            if (!fighter.active || !fighter.alive())
                 continue;
             if (fighter.side == Side.HEROES)
                 heroesAlive = true;
@@ -331,7 +375,7 @@ public final class MainActivity extends Activity {
 
     private boolean hasLivingHeroes() {
         for (Fighter fighter : fighters) {
-            if (fighter.side == Side.HEROES && fighter.alive())
+            if (fighter.side == Side.HEROES && fighter.active && fighter.alive())
                 return true;
         }
         return false;
@@ -358,10 +402,14 @@ public final class MainActivity extends Activity {
         roster.setText("ÉQUIPE\n" + formatSide(Side.HEROES) +
                 "\n\nADVERSAIRES\n" + (enemyRoster.isEmpty() ? "Tous vaincus." : enemyRoster));
 
-        int enemyIndex = 0;
-        for (Fighter fighter : fighters) {
-            if (fighter.side == Side.ENEMIES)
-                battlefield.setEnemyAlive(enemyIndex++, fighter.alive());
+        boolean[] activeHeroSlots = new boolean[heroes.length];
+        for (int i = 0; i < heroes.length; i++)
+            activeHeroSlots[i] = heroes[i].active && heroes[i].alive();
+        int supportSlot = support.active && support.alive() ? support.formationSlot : -1;
+        battlefield.setHeroFormation(activeHeroSlots, supportSlot, !support.active && support.alive());
+
+        for (int i = 0; i < enemies.length; i++) {
+            battlefield.setEnemyState(i, enemies[i].health, enemies[i].maxHealth);
         }
     }
 
@@ -388,7 +436,13 @@ public final class MainActivity extends Activity {
         for (Fighter fighter : fighters) {
             if (fighter.side != side)
                 continue;
-            if (side == Side.ENEMIES && !fighter.alive())
+            if (fighter.reserveUnit && !fighter.active && fighter.alive()) {
+                if (text.length() > 0)
+                    text.append('\n');
+                text.append("✦ ").append(fighter.name).append(" · en réserve");
+                continue;
+            }
+            if (!fighter.active || !fighter.alive())
                 continue;
             if (text.length() > 0)
                 text.append('\n');
